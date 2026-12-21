@@ -1071,10 +1071,11 @@ function renderHistory() {
                     btn.style.padding = '3px';
                     btn.onclick = () => {
                         if (typeof addAssignedImage === 'function') {
-                            addAssignedImage(item.data, 'image/png');
+                            addAssignedImage(item.data, item.mimeType || '');
                             if (assignedImages.length > 0) {
                                 assignedImages[assignedImages.length - 1].role = cfg.role;
                                 if (typeof renderAssignedImages === 'function') renderAssignedImages();
+                                if (typeof updateDurationSecondsOptions === 'function') updateDurationSecondsOptions();
                             }
                         }
                         if (window.innerWidth <= 992) sidebar.classList.remove('active');

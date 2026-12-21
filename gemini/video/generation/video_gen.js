@@ -21,7 +21,17 @@ const GEMINI_VIDEO_MODELS = {
 };
 
 function isInteractionsVideoModel(model) {
-    return model === 'gemini-omni-1.2-flash';
+    return typeof model === 'string' && model.startsWith('gemini-omni-');
+}
+
+function detectBase64ImageMimeType(base64, fallback = 'image/png') {
+    if (!base64 || typeof base64 !== 'string') return fallback;
+    const trimmed = base64.trim();
+    if (trimmed.startsWith('/9j/')) return 'image/jpeg';
+    if (trimmed.startsWith('iVBORw0KGgo')) return 'image/png';
+    if (trimmed.startsWith('UklGR')) return 'image/webp';
+    if (trimmed.startsWith('R0lGOD')) return 'image/gif';
+    return fallback;
 }
 
 // DOM Elements
@@ -217,15 +227,24 @@ async function loadVideoSettings() {
         { el: videoGenerateAudioSelect, key: 'videoGenerateAudio_v1' }
     ];
     options.forEach(opt => {
-        const val = getLocalStorageItem(opt.key);
-        if (val !== null && opt.el) opt.el.value = val;
+        let val = getLocalStorageItem(opt.key);
+        if (val !== null && opt.el) {
+            if (opt.key === 'videoResolution_v1' && val === '4K') {
+                val = '4k';
+                setLocalStorageItem(opt.key, val);
+            }
+            opt.el.value = val;
+        }
     });
 
     // Load assigned images from IndexedDB
     const storedAssignedImages = await getFromVideoDB('assignedImages');
     if (storedAssignedImages) {
         try {
-            assignedImages = JSON.parse(storedAssignedImages);
+            assignedImages = JSON.parse(storedAssignedImages).map(img => ({
+                ...img,
+                mimeType: detectBase64ImageMimeType(img.base64, img.mimeType || 'image/png')
+            }));
             renderAssignedImages();
         } catch (e) {
             console.error("Failed to parse stored assigned images:", e);
@@ -255,13 +274,15 @@ function updateDurationSecondsOptions() {
     const model = videoModelSelect.value;
     const isVeo2 = model.includes('veo-2');
     const isVeo3 = model.includes('veo-3');
-    const isOmni12 = isInteractionsVideoModel(model);
-    const hasFirstOrLastFrame = assignedImages.some(img => img.role === 'image' || img.role === 'lastFrame');
+    const isOmni = isInteractionsVideoModel(model);
+    const hasFirstFrame = assignedImages.some(img => img.role === 'image');
+    const hasLastFrame = assignedImages.some(img => img.role === 'lastFrame');
+    const hasFirstOrLastFrame = hasFirstFrame || hasLastFrame;
 
     const currentVal = videoDurationSecondsSelect.value;
-    videoDurationSecondsSelect.innerHTML = '<option value="" selected>Not Set (Default: 8)</option>';
+    videoDurationSecondsSelect.innerHTML = `<option value="" selected>Not Set (Default: ${isOmni ? '10' : '8'})</option>`;
 
-    if (hasFirstOrLastFrame && !isOmni12) {
+    if (hasFirstOrLastFrame && !isOmni) {
         const option = document.createElement('option');
         option.value = "8";
         option.textContent = "8 (Fixed for Image-to-Video)";
@@ -271,8 +292,10 @@ function updateDurationSecondsOptions() {
     } else {
         videoDurationSecondsSelect.disabled = false;
         let options = [];
-        if (isOmni12) {
-            options = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+        if (isOmni) {
+            options = (hasFirstFrame && hasLastFrame)
+                ? [3, 4, 5, 6, 7, 8, 9, 10]
+                : [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         } else if (isVeo2) {
             options = [5, 6, 7, 8];
         } else if (isVeo3) {
@@ -337,7 +360,8 @@ function blobToBase64(blob) {
     });
 }
 
-function addAssignedImage(base64, mimeType = 'image/png') {
+function addAssignedImage(base64, mimeType = '') {
+    const resolvedMimeType = detectBase64ImageMimeType(base64, mimeType || 'image/png');
     // Default role based on what's already assigned
     let role = 'referenceImage';
     if (!assignedImages.some(img => img.role === 'image')) {
@@ -346,7 +370,7 @@ function addAssignedImage(base64, mimeType = 'image/png') {
         role = 'lastFrame';
     }
 
-    assignedImages.push({ base64, mimeType, role, referenceType: 'style' });
+    assignedImages.push({ base64, mimeType: resolvedMimeType, role, referenceType: 'style' });
     renderAssignedImages();
     videoStatusMessage.textContent = 'Image added and assigned.';
     updateDurationSecondsOptions();
@@ -504,14 +528,14 @@ async function generateVideoContent() {
         if (firstFrameImg) {
             instance.image = {
                 bytesBase64Encoded: firstFrameImg.base64,
-                mimeType: firstFrameImg.mimeType || 'image/png'
+                mimeType: detectBase64ImageMimeType(firstFrameImg.base64, firstFrameImg.mimeType || 'image/png')
             };
         }
 
         if (lastFrameImg) {
             instance.lastFrame = {
                 bytesBase64Encoded: lastFrameImg.base64,
-                mimeType: lastFrameImg.mimeType || 'image/png'
+                mimeType: detectBase64ImageMimeType(lastFrameImg.base64, lastFrameImg.mimeType || 'image/png')
             };
         }
 
@@ -519,7 +543,7 @@ async function generateVideoContent() {
             instance.referenceImages = refImages.map(img => ({
                 image: {
                     bytesBase64Encoded: img.base64,
-                    mimeType: img.mimeType || 'image/png'
+                    mimeType: detectBase64ImageMimeType(img.base64, img.mimeType || 'image/png')
                 },
                 referenceType: img.referenceType || 'style'
             }));
@@ -756,50 +780,73 @@ async function generateVideoViaInteractions(model, prompt, startTime) {
 
     let inputPayload = prompt;
     if (assignedImages.length > 0) {
-        inputPayload = [{ type: 'text', text: prompt }];
-        assignedImages.forEach(img => {
-            inputPayload.push({
-                type: 'image',
-                mime_type: img.mimeType || 'image/png',
-                data: img.base64
-            });
-        });
+        const firstFrameImg = assignedImages.find(img => img.role === 'image');
+        const lastFrameImg = assignedImages.find(img => img.role === 'lastFrame');
+        const otherImages = assignedImages.filter(img => img !== firstFrameImg && img !== lastFrameImg);
+        const orderedImages = [
+            ...(firstFrameImg ? [firstFrameImg] : []),
+            ...(lastFrameImg ? [lastFrameImg] : []),
+            ...otherImages
+        ];
+
+        inputPayload = orderedImages.map(img => ({
+            type: 'image',
+            mime_type: detectBase64ImageMimeType(img.base64, img.mimeType || 'image/png'),
+            data: img.base64
+        }));
+        inputPayload.push({ type: 'text', text: prompt });
     }
 
     const durationSecondsValue = videoDurationSecondsSelect.value;
     const aspectRatio = videoAspectRatioSelect.value;
     const resolution = videoResolutionSelect.value;
+    const seedValue = videoSeedInput.value;
 
-    const videoConfig = {};
-    if (durationSecondsValue) videoConfig.duration = `${parseInt(durationSecondsValue, 10)}s`;
-    if (aspectRatio) videoConfig.aspect_ratio = aspectRatio;
-    if (resolution) videoConfig.resolution = resolution;
-
-    const generationConfig = {
-        response_modalities: ['video', 'text']
-    };
-    if (Object.keys(videoConfig).length > 0) {
-        generationConfig.video_config = videoConfig;
+    const responseFormat = { type: 'video' };
+    if (durationSecondsValue) {
+        const parsedDuration = parseInt(durationSecondsValue, 10);
+        if (!Number.isNaN(parsedDuration) && parsedDuration > 0) {
+            responseFormat.duration = `${parsedDuration}s`;
+        }
+    }
+    if (aspectRatio) {
+        responseFormat.aspect_ratio = aspectRatio;
+    }
+    if (resolution) {
+        responseFormat.resolution = resolution.toLowerCase();
     }
 
     const requestBody = {
         model: model,
         input: inputPayload,
         background: true,
-        generation_config: generationConfig
+        stream: false,
+        response_format: responseFormat
     };
+
+    if (seedValue !== '') {
+        const parsedSeed = parseInt(seedValue, 10);
+        if (!Number.isNaN(parsedSeed) && parsedSeed >= 0 && parsedSeed <= 2147483647) {
+            requestBody.generation_config = { seed: parsedSeed };
+        }
+    }
 
     const apiCallIndex = logVideoApiCallStart(endpoint, requestBody);
 
-    const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Api-Revision': '2026-05-20'
-        },
-        body: JSON.stringify(requestBody),
-        signal: videoAbortController.signal
-    });
+    let response;
+    try {
+        response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(requestBody),
+            signal: videoAbortController.signal
+        });
+    } catch (fetchErr) {
+        updateVideoApiCallLog(apiCallIndex, { error: { message: fetchErr.message } }, performance.now() - startTime, 0);
+        throw fetchErr;
+    }
 
     let data;
     try {
@@ -809,12 +856,12 @@ async function generateVideoViaInteractions(model, prompt, startTime) {
     }
 
     const initialStatus = (data.status || '').toLowerCase();
-    const actualDurationSeconds = durationSecondsValue ? parseInt(durationSecondsValue, 10) : 8;
+    const actualDurationSeconds = durationSecondsValue ? parseInt(durationSecondsValue, 10) : 10;
     const immediateCost = (initialStatus === 'completed') ? calculateVideoCost(model, 0, actualDurationSeconds, 1) : 0;
 
     updateVideoApiCallLog(apiCallIndex, data, performance.now() - startTime, immediateCost);
 
-    if (!response.ok) throw new Error(data.error?.message || response.statusText);
+    if (!response.ok) throw new Error(data.error?.message || JSON.stringify(data.error || data) || response.statusText);
 
     const interactionId = data.id || (data.name ? data.name.replace(/^interactions\//, '') : null);
     let finalResult = data;
@@ -833,6 +880,9 @@ async function generateVideoViaInteractions(model, prompt, startTime) {
         }
 
         if (initialStatus !== 'completed') {
+            if (['failed', 'cancelled', 'incomplete', 'budget_exceeded'].includes(initialStatus)) {
+                throw new Error(`Interaction ${initialStatus}: ${data.error?.message || JSON.stringify(data.error || data)}`);
+            }
             videoTextOutput.textContent = `Interaction started: ${interactionId}\nPolling for completion...`;
             videoStatusMessage.textContent = 'Generating video via Interactions API... (this takes time)';
             const pollStartIndex = logVideoApiCallStart(`Polling: ${opName}`, { method: 'Interactions polling loop' });
@@ -848,7 +898,7 @@ async function generateVideoViaInteractions(model, prompt, startTime) {
 }
 
 async function pollVideoInteraction(interactionId) {
-    const pollUrl = `https://generativelanguage.googleapis.com/v1beta/interactions/${interactionId}?key=${currentVideoApiKey}`;
+    const pollUrl = `https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interactionId)}?stream=false&key=${currentVideoApiKey}`;
 
     while (true) {
         if (videoAbortController && videoAbortController.signal.aborted) {
@@ -858,70 +908,108 @@ async function pollVideoInteraction(interactionId) {
         }
 
         const res = await fetch(pollUrl, {
-            headers: { 'Api-Revision': '2026-05-20' },
             signal: videoAbortController ? videoAbortController.signal : undefined
         });
-        const data = await res.json();
 
+        let data;
+        try {
+            data = await res.json();
+        } catch (parseErr) {
+            if (!res.ok) throw new Error(`Polling failed: ${res.status} ${res.statusText}`);
+            throw parseErr;
+        }
+
+        if (!res.ok) throw new Error(data.error?.message || `Polling failed: ${res.status} ${res.statusText}`);
         if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
 
         const status = (data.status || '').toLowerCase();
         if (status === 'completed') {
             return data;
         }
-        if (status === 'failed' || status === 'cancelled') {
-            throw new Error(`Interaction ${status}: ${JSON.stringify(data.error || data)}`);
+        if (['failed', 'cancelled', 'incomplete', 'budget_exceeded'].includes(status)) {
+            throw new Error(`Interaction ${status}: ${data.error?.message || JSON.stringify(data.error || data)}`);
+        }
+        if (status === 'requires_action' || status === 'requires_continuation') {
+            throw new Error(`Interaction stopped with status "${status}".`);
         }
 
         await new Promise(r => setTimeout(r, 3000));
     }
 }
 
+function extractVideoFromInteractionItem(item) {
+    if (!item || typeof item !== 'object') return null;
+
+    const itemType = (item.type || '').toLowerCase();
+    let mimeType = item.mime_type || item.mimeType || '';
+    let data = item.data || item.dataBytesBase64 || '';
+    let uri = item.uri || item.file_uri || item.fileUri || '';
+
+    const inlineData = item.inline_data || item.inlineData;
+    if (inlineData && typeof inlineData === 'object') {
+        if (inlineData.data) data = inlineData.data;
+        if (inlineData.mime_type || inlineData.mimeType) mimeType = inlineData.mime_type || inlineData.mimeType;
+    }
+
+    const fileData = item.file_data || item.fileData;
+    if (fileData && typeof fileData === 'object') {
+        if (fileData.uri || fileData.file_uri || fileData.fileUri) {
+            uri = fileData.uri || fileData.file_uri || fileData.fileUri;
+        }
+        if (!mimeType && (fileData.mime_type || fileData.mimeType)) {
+            mimeType = fileData.mime_type || fileData.mimeType;
+        }
+    }
+
+    const isVideo = itemType === 'video' || mimeType.toLowerCase().startsWith('video/');
+    if (!isVideo || (!uri && !data)) return null;
+
+    return {
+        uri: uri || null,
+        base64: data || null,
+        mimeType: mimeType || 'video/mp4'
+    };
+}
+
 async function handleInteractionVideoResult(result) {
-    let videoUri = null;
-    let videoBase64 = null;
-    let videoMimeType = 'video/mp4';
+    let found = null;
 
     const steps = Array.isArray(result.steps) ? result.steps : [];
-    for (let i = steps.length - 1; i >= 0; i--) {
+    for (let i = steps.length - 1; i >= 0 && !found; i--) {
         const step = steps[i];
+        const stepType = (step?.type || '').toLowerCase();
+        if (stepType && stepType !== 'model_output') continue;
+
         if (Array.isArray(step.content)) {
             for (let j = step.content.length - 1; j >= 0; j--) {
-                const item = step.content[j];
-                if (item.type === 'video' || (item.mime_type && item.mime_type.startsWith('video/')) || (item.mimeType && item.mimeType.startsWith('video/'))) {
-                    videoMimeType = item.mime_type || item.mimeType || 'video/mp4';
-                    if (item.uri) videoUri = item.uri;
-                    else if (item.data) videoBase64 = item.data;
-                    break;
+                found = extractVideoFromInteractionItem(step.content[j]);
+                if (found) break;
+            }
+        }
+        if (!found && step.output) {
+            found = extractVideoFromInteractionItem(step.output);
+        }
+    }
+
+    if (!found && Array.isArray(result.outputs)) {
+        for (let i = result.outputs.length - 1; i >= 0 && !found; i--) {
+            const out = result.outputs[i];
+            found = extractVideoFromInteractionItem(out);
+            if (!found && Array.isArray(out?.content)) {
+                for (let j = out.content.length - 1; j >= 0; j--) {
+                    found = extractVideoFromInteractionItem(out.content[j]);
+                    if (found) break;
                 }
             }
         }
-        if (!videoUri && !videoBase64 && step.output) {
-            if (step.output.uri) videoUri = step.output.uri;
-            else if (step.output.data || step.output.dataBytesBase64) videoBase64 = step.output.data || step.output.dataBytesBase64;
-            videoMimeType = step.output.mimeType || step.output.mime_type || videoMimeType;
-        }
-        if (videoUri || videoBase64) break;
     }
 
-    if (!videoUri && !videoBase64 && Array.isArray(result.outputs)) {
-        for (let i = result.outputs.length - 1; i >= 0; i--) {
-            const item = result.outputs[i];
-            if (item.type === 'video' || (item.mime_type && item.mime_type.startsWith('video/'))) {
-                videoMimeType = item.mime_type || 'video/mp4';
-                if (item.uri) videoUri = item.uri;
-                else if (item.data) videoBase64 = item.data;
-                break;
-            }
-        }
-    }
-
-    if (videoUri) {
-        videoTextOutput.textContent = `Success!\nVideo URI: ${videoUri}`;
-        await displayGeneratedVideo(videoUri);
-    } else if (videoBase64) {
-        videoTextOutput.textContent = `Success!\nReceived inline video (${videoMimeType}).`;
-        displayGeneratedVideoBase64(videoBase64, videoMimeType);
+    if (found?.uri) {
+        videoTextOutput.textContent = `Success!\nVideo URI: ${found.uri}`;
+        await displayGeneratedVideo(found.uri);
+    } else if (found?.base64) {
+        videoTextOutput.textContent = `Success!\nReceived inline video (${found.mimeType}).`;
+        displayGeneratedVideoBase64(found.base64, found.mimeType);
     } else if (result.error) {
         videoTextOutput.textContent = `Interaction failed: ${JSON.stringify(result.error, null, 2)}`;
     } else {
@@ -995,7 +1083,15 @@ async function displayGeneratedVideo(uri) {
     
     try {
         videoStatusMessage.textContent = 'Downloading video media...';
-        const response = await fetch(uri, {
+        let downloadUri = uri;
+        if (typeof downloadUri === 'string') {
+            if (downloadUri.startsWith('files/')) {
+                downloadUri = `https://generativelanguage.googleapis.com/v1beta/${downloadUri}:download?alt=media`;
+            } else if (/^https:\/\/generativelanguage\.googleapis\.com\/v1[^/]*\/files\/[^:?#]+$/.test(downloadUri)) {
+                downloadUri = `${downloadUri}:download?alt=media`;
+            }
+        }
+        const response = await fetch(downloadUri, {
             headers: { 'x-goog-api-key': currentVideoApiKey }
         });
         if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
@@ -1110,8 +1206,8 @@ function updateVideoApiCallLog(index, response, durationMs, cost) {
 
 function buildVideoApiCallEntryContent(interaction, index) {
     let endpointName = 'API Call';
-    if (interaction.url.includes('predictLongRunning')) endpointName = 'START GEN';
-    else if (interaction.url.includes('operations/')) endpointName = 'POLL';
+    if (interaction.url.includes('predictLongRunning') || interaction.url.includes('/interactions?')) endpointName = 'START GEN';
+    else if (interaction.url.includes('operations/') || interaction.url.includes('interactions/')) endpointName = 'POLL';
     
     const durationDisplay = interaction.status === 'pending' ? 'Pending...' : `${(interaction.durationMs/1000).toFixed(2)}s`;
     
