@@ -73,11 +73,17 @@ async function getFromDB(storeName, key) {
 
 // Model names and labels for image generation
 const GEMINI_IMAGE_MODELS = {
+    'gemini-nano-banana-3': 'Gemini Nano Banana 3',
+    'gemini-nano-banana-2.1': 'Gemini Nano Banana 2.1',
     'gemini-3.1-flash-image': 'Gemini 3.1 Flash Image',
     'gemini-3.1-flash-lite-image': 'Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)',
     'gemini-3-pro-image': 'Gemini 3 Pro Image',
     'gemini-2.5-flash-image': 'Gemini 2.5 Flash Image'
 };
+
+function supportsImageSizeAndSearch(model) {
+    return model.startsWith('gemini-3') || model.startsWith('gemini-nano-banana');
+}
 
 const GEMINI_3_PRO_MODEL_ID = 'gemini-3-pro-image'; // Define the Gemini 3 model ID
 
@@ -90,6 +96,30 @@ const IMAGEN_STANDARD_RATIOS = [
 ];
 
 const IMAGE_RESOLUTION_DATA = {
+    'gemini-nano-banana-3': [
+        { ratio: '1:1', res: { '1K': '1024x1024', '2K': '2048x2048', '4K': '4096x4096', '8K': '8192x8192' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '2:3', res: { '1K': '848x1264', '2K': '1696x2528', '4K': '3392x5056', '8K': '6784x10112' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '3:2', res: { '1K': '1264x848', '2K': '2528x1696', '4K': '5056x3392', '8K': '10112x6784' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '3:4', res: { '1K': '896x1200', '2K': '1792x2400', '4K': '3584x4800', '8K': '7168x9600' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '4:3', res: { '1K': '1200x896', '2K': '2400x1792', '4K': '4800x3584', '8K': '9600x7168' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '4:5', res: { '1K': '928x1152', '2K': '1856x2304', '4K': '3712x4608', '8K': '7424x9216' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '5:4', res: { '1K': '1152x928', '2K': '2304x1856', '4K': '4608x3712', '8K': '9216x7424' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '9:16', res: { '1K': '768x1376', '2K': '1536x2752', '4K': '3072x5504', '8K': '6144x11008' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '16:9', res: { '1K': '1376x768', '2K': '2752x1536', '4K': '5504x3072', '8K': '11008x6144' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } },
+        { ratio: '21:9', res: { '1K': '1584x672', '2K': '3168x1344', '4K': '6336x2688', '8K': '12672x5376' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780, '8K': 11340 } }
+    ],
+    'gemini-nano-banana-2.1': [
+        { ratio: '1:1', res: { '1K': '1024x1024', '2K': '2048x2048', '4K': '4096x4096' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '2:3', res: { '1K': '848x1264', '2K': '1696x2528', '4K': '3392x5056' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '3:2', res: { '1K': '1264x848', '2K': '2528x1696', '4K': '5056x3392' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '3:4', res: { '1K': '896x1200', '2K': '1792x2400', '4K': '3584x4800' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '4:3', res: { '1K': '1200x896', '2K': '2400x1792', '4K': '4800x3584' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '4:5', res: { '1K': '928x1152', '2K': '1856x2304', '4K': '3712x4608' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '5:4', res: { '1K': '1152x928', '2K': '2304x1856', '4K': '4608x3712' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '9:16', res: { '1K': '768x1376', '2K': '1536x2752', '4K': '3072x5504' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '16:9', res: { '1K': '1376x768', '2K': '2752x1536', '4K': '5504x3072' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } },
+        { ratio: '21:9', res: { '1K': '1584x672', '2K': '3168x1344', '4K': '6336x2688' }, tokens: { '1K': 1120, '2K': 1680, '4K': 3780 } }
+    ],
     'gemini-2.5-flash-image': [
         { ratio: '1:1', res: '1024x1024', tokens: 1290 },
         { ratio: '2:3', res: '832x1248', tokens: 1290 },
@@ -296,9 +326,9 @@ function updateAspectRatioOptions() {
         option.value = item.ratio;
         
         let resolution, tokens;
-        if (model.startsWith('gemini-3')) {
-            resolution = item.res[size];
-            tokens = item.tokens[size];
+        if (supportsImageSizeAndSearch(model)) {
+            resolution = item.res[size] || item.res['1K'];
+            tokens = item.tokens[size] || item.tokens['1K'];
         } else {
             resolution = item.res;
             tokens = item.tokens;
@@ -417,26 +447,36 @@ function populateModelSelect() {
 
 // Function to toggle model-dependent features (Image Size, Google Search)
 function toggleModelDependentFeatures() {
-    const isGemini3 = selectedModel.startsWith('gemini-3');
+    const supportsAdvanced = supportsImageSizeAndSearch(selectedModel);
+    const modelResData = IMAGE_RESOLUTION_DATA[selectedModel];
+    const supportedSizes = (supportsAdvanced && modelResData && modelResData[0] && typeof modelResData[0].res === 'object')
+        ? Object.keys(modelResData[0].res)
+        : ['1K'];
 
     // Toggle Image Size
-    if (isGemini3) {
+    if (supportsAdvanced) {
         imageSizeSelect.disabled = false;
         imageSizeOptionGroup.classList.remove('feature-disabled-by-model');
+        Array.from(imageSizeSelect.options).forEach(opt => {
+            opt.disabled = !supportedSizes.includes(opt.value);
+        });
         const storedImageSize = getLocalStorageItem('imageSize');
-        if (storedImageSize && Array.from(imageSizeSelect.options).some(opt => opt.value === storedImageSize)) {
+        if (storedImageSize && supportedSizes.includes(storedImageSize) && Array.from(imageSizeSelect.options).some(opt => opt.value === storedImageSize)) {
             imageSizeSelect.value = storedImageSize;
-        } else {
-            imageSizeSelect.value = '1K'; // Default to 1K if no stored value or invalid
+        } else if (!supportedSizes.includes(imageSizeSelect.value)) {
+            imageSizeSelect.value = supportedSizes.includes('1K') ? '1K' : supportedSizes[0];
         }
     } else {
         imageSizeSelect.disabled = true;
+        Array.from(imageSizeSelect.options).forEach(opt => {
+            opt.disabled = opt.value !== '1K';
+        });
         imageSizeSelect.value = '1K'; // Force 1K for 2.5 models
         imageSizeOptionGroup.classList.add('feature-disabled-by-model');
     }
 
     // Toggle Google Search Tool
-    if (isGemini3) {
+    if (supportsAdvanced) {
         useGoogleSearchInput.disabled = false;
         googleSearchOptionGroup.classList.remove('feature-disabled-by-model');
         const storedUseSearch = getLocalStorageItem('useGoogleSearch');
@@ -586,7 +626,7 @@ function calculateCost(modelId, inputTextTokens, inputImageCount, outputImageCou
         if (inputImageCount > 0) {
             inputCost += inputImageCount * modelPricing.input.image_fixed_price;
         }
-    } else if (modelId.startsWith('gemini-2.5-flash-image') || modelId.startsWith('gemini-2.0-flash') || modelId === 'gemini-3.1-flash-image' || modelId === 'gemini-3.1-flash-lite-image') {
+    } else if (modelId.startsWith('gemini-2.5-flash-image') || modelId.startsWith('gemini-2.0-flash') || modelId === 'gemini-3.1-flash-image' || modelId === 'gemini-3.1-flash-lite-image' || modelId.startsWith('gemini-nano-banana')) {
         let uncachedTokensCalc = uncachedInputTokens;
         if (inputImageCount > 0) {
             uncachedTokensCalc += inputImageCount * GEMINI_PRICING_CONFIG.TOKEN_EQUIVALENTS.IMAGE_DEFAULT_1K_TOKENS;
@@ -611,6 +651,22 @@ function calculateCost(modelId, inputTextTokens, inputImageCount, outputImageCou
             }
             
             // Update totalOutputTokensCalculated based on data table
+            const data = IMAGE_RESOLUTION_DATA[modelId];
+            const item = data ? data.find(i => i.ratio === selectedAspectRatio) : null;
+            if (item) {
+                totalOutputTokensCalculated = outputImageCount * (item.tokens[imageOutputSize] || item.tokens['1K'] || 1120);
+            }
+        } else if (modelId === 'gemini-nano-banana-3' || modelId === 'gemini-nano-banana-2.1') {
+            if (imageOutputSize === '8K' && modelPricing.output.image_8K_fixed_price !== undefined) {
+                outputCost += outputImageCount * modelPricing.output.image_8K_fixed_price;
+            } else if (imageOutputSize === '4K') {
+                outputCost += outputImageCount * modelPricing.output.image_4K_fixed_price;
+            } else if (imageOutputSize === '2K') {
+                outputCost += outputImageCount * modelPricing.output.image_2K_fixed_price;
+            } else {
+                outputCost += outputImageCount * modelPricing.output.image_1K_fixed_price;
+            }
+            
             const data = IMAGE_RESOLUTION_DATA[modelId];
             const item = data ? data.find(i => i.ratio === selectedAspectRatio) : null;
             if (item) {
@@ -801,17 +857,17 @@ function hideDebugModal() {
 }
 
 function updateExplanationNote() {
-    const isGemini3 = selectedModel.startsWith('gemini-3');
+    const supportsAdvanced = supportsImageSizeAndSearch(selectedModel);
     let noteText = `
         <strong>Instructions:</strong>
         Enter your Gemini API Key. Select options (Model, Aspect Ratio), type a prompt, and click "Generate". 
         <br><small>To use an image as input, select it from the <strong>Generation History</strong> sidebar. You can also "Load Image as Input" from your device.</small>
     `;
 
-    if (isGemini3) {
-        noteText += `<br><small><strong>Gemini 3 models</strong> selected: Image Size and Google Search Tool are available.</small>`;
+    if (supportsAdvanced) {
+        noteText += `<br><small><strong>Gemini 3 / Nano Banana model</strong> selected: Image Size and Google Search Tool are available.</small>`;
     } else {
-        noteText += `<br><small><strong>Gemini 2.5 models</strong> selected: Image Size and Google Search Tool are disabled as they are only supported by Gemini 3 models.</small>`;
+        noteText += `<br><small><strong>Gemini 2.5 model</strong> selected: Image Size and Google Search Tool are disabled as they are only supported by Gemini 3 and Nano Banana models.</small>`;
     }
     explanationNote.innerHTML = noteText;
 }

@@ -3,6 +3,34 @@
 const GEMINI_PRICING_CONFIG = {
     // Text and Multimodal Generation Models
     TEXT: {
+        'gemini-4-carbon': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 4.00 / 1_000_000,
+                outputRate: 20.00 / 1_000_000,
+                cacheHitRate: 0.20 / 1_000_000
+            })
+        },
+        'gemini-4-neon': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 3.00 / 1_000_000,
+                outputRate: 15.00 / 1_000_000,
+                cacheHitRate: 0.15 / 1_000_000
+            })
+        },
+        'gemini-helium': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 1.50 / 1_000_000,
+                outputRate: 7.50 / 1_000_000,
+                cacheHitRate: 0.075 / 1_000_000
+            })
+        },
+        'gemini-4-hydrogen': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 1.50 / 1_000_000,
+                outputRate: 7.50 / 1_000_000,
+                cacheHitRate: 0.075 / 1_000_000
+            })
+        },
         'gemini-3.8-flash': {
             getPricing: (promptTokenCount) => ({
                 inputRate: 0.75 / 1_000_000,
@@ -101,6 +129,34 @@ const GEMINI_PRICING_CONFIG = {
             })
         },
         // Live Speech-to-Text & Live API Models
+        'gemini-transcribe-live-1': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 2.50 / 1_000_000,
+                outputRate: 15.00 / 1_000_000,
+                cacheHitRate: 0
+            })
+        },
+        'gemini-transcribe-1': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 1.25 / 1_000_000,
+                outputRate: 7.50 / 1_000_000,
+                cacheHitRate: 0
+            })
+        },
+        'gemini-4-live': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 3.00 / 1_000_000,
+                outputRate: 4.50 / 1_000_000,
+                cacheHitRate: 0
+            })
+        },
+        'gemini-4-live-translate': {
+            getPricing: (promptTokenCount) => ({
+                inputRate: 3.50 / 1_000_000,
+                outputRate: 21.00 / 1_000_000,
+                cacheHitRate: 0
+            })
+        },
         'gemini-3.5-transcribe-live': {
             getPricing: (promptTokenCount) => ({
                 inputRate: 3.50 / 1_000_000,
@@ -147,6 +203,7 @@ const GEMINI_PRICING_CONFIG = {
 
     // Video Generation Models (Veo and Gemini Omni)
     VIDEO_GEN: {
+        'gemini-omni-1.2-flash': { input: 1.50 / 1_000_000, output_per_second_per_sample: 0.07 },
         'veo-3.1-generate-preview': { input: 0, output_per_second_per_sample: 0.40 },
         'veo-3.1-fast-generate-preview': { input: 0, output_per_second_per_sample: 0.10 },
         'veo-3.1-lite-generate-preview': { input: 0, output_per_second_per_sample: 0.05 },
@@ -156,6 +213,27 @@ const GEMINI_PRICING_CONFIG = {
 
     // Image Generation Models
     IMAGE_GEN: {
+        'gemini-nano-banana-3': {
+            input: {
+                text_and_image_per_m_tokens: 1.50,
+            },
+            output: {
+                image_1K_fixed_price: 0.0336,
+                image_2K_fixed_price: 0.0504,
+                image_4K_fixed_price: 0.113,
+                image_8K_fixed_price: 0.3402,
+            },
+        },
+        'gemini-nano-banana-2.1': {
+            input: {
+                text_and_image_per_m_tokens: 1.50,
+            },
+            output: {
+                image_1K_fixed_price: 0.0336,
+                image_2K_fixed_price: 0.0504,
+                image_4K_fixed_price: 0.113,
+            },
+        },
         'gemini-3.1-flash-image': {
             input: {
                 text_and_image_per_m_tokens: 0.50,

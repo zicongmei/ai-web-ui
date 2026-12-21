@@ -472,6 +472,10 @@ function renderCostStats() {
 }
 
 // Function to update visibility of thinking budget/level controls
+function supportsThinkingLevel(model) {
+    return model.startsWith('gemini-3') || model.startsWith('gemini-4') || model === 'gemini-helium';
+}
+
 function updateThinkingControlsVisibility() {
     if (!thinkingConfigSection || !thinkingBudgetInput || !thinkingLevelSelect) return;
 
@@ -479,7 +483,7 @@ function updateThinkingControlsVisibility() {
     thinkingBudgetInput.parentElement.classList.add('hidden');
     thinkingLevelSelect.parentElement.classList.add('hidden');
 
-    if (selectedModel.startsWith('gemini-3')) {
+    if (supportsThinkingLevel(selectedModel)) {
         thinkingLevelSelect.parentElement.classList.remove('hidden');
     } else {
         thinkingBudgetInput.parentElement.classList.remove('hidden');
@@ -532,7 +536,7 @@ async function _sendContentToModel(userMessageTextForAPI, contentToSendForAPI) {
         };
 
         // Configure thinkingConfig based on the selected model
-        if (selectedModel.startsWith('gemini-3')) {
+        if (supportsThinkingLevel(selectedModel)) {
             requestBody.generationConfig.thinkingConfig.thinkingLevel = thinkingLevel;
         } else {
             requestBody.generationConfig.thinkingConfig.thinkingBudget = thinkingBudget;

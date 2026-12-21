@@ -196,10 +196,14 @@ function loadThinkingConfig() {
     }
 }
 
+function supportsThinkingLevel(model) {
+    return model.startsWith('gemini-3') || model.startsWith('gemini-4') || model === 'gemini-helium';
+}
+
 function updateThinkingControlsVisibility() {
     thinkingBudgetInput.parentElement.classList.add('hidden');
     thinkingLevelSelect.parentElement.classList.add('hidden');
-    if (selectedModel.startsWith('gemini-3')) {
+    if (supportsThinkingLevel(selectedModel)) {
         thinkingLevelSelect.parentElement.classList.remove('hidden');
     } else {
         thinkingBudgetInput.parentElement.classList.remove('hidden');
@@ -746,7 +750,7 @@ async function generateResponseForRole(targetRole) {
             generationConfig: {
                 maxOutputTokens: 8192,
                 stopSequences: stopSequences,
-                thinkingConfig: selectedModel.startsWith('gemini-3') 
+                thinkingConfig: supportsThinkingLevel(selectedModel) 
                     ? { thinkingLevel: thinkingLevel } 
                     : { thinkingBudget: thinkingBudget }
             }

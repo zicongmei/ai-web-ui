@@ -27,7 +27,7 @@
         <p id="videoExplanationNote" class="explanation-note">
             <strong>Instructions:</strong>
             Enter your Gemini API Key. Enter a text prompt.
-            The system will call the Veo model using <code>predictLongRunning</code> and poll for the video result.
+            The system uses the Interactions API for <code>gemini-omni-1.2-flash</code> and <code>predictLongRunning</code> for Veo models, polling until the video is ready.
             <br><small>To use an image as input, select it from the <strong>Generation History</strong> sidebar or upload one.</small>
         </p>
 
@@ -107,8 +107,10 @@
                                 <label for="resolution">Resolution:</label>
                                 <select id="resolution">
                                     <option value="" selected>Not Set</option>
+                                    <option value="360p">360p (Omni 1.2)</option>
                                     <option value="720p">720p</option>
                                     <option value="1080p">1080p</option>
+                                    <option value="4K">4K (Omni 1.2)</option>
                                 </select>
                             </div>
                         </div>
@@ -200,6 +202,7 @@
                                         <option value="1K">1K: Standard quality (default, usually 1024x1024 for square)</option>
                                         <option value="2K">2K: High definition (2048x2048 for square)</option>
                                         <option value="4K">4K: Professional grade (experimental/ultra quality)</option>
+                                        <option value="8K">8K: Ultra high definition (8192x8192 for square, Nano Banana 3)</option>
                                     </select>
                                 </div>
                             </div>

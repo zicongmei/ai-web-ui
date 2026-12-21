@@ -1,7 +1,7 @@
 // video_gen.js - Implements Gemini Video Generation using Veo models
 
 let currentVideoApiKey = '';
-let selectedVideoModel = 'veo-3.1-fast-generate-preview';
+let selectedVideoModel = 'gemini-omni-1.2-flash';
 let videoAbortController = null;
 let videoApiInteractions = [];
 
@@ -12,12 +12,17 @@ let videoTotalTime = 0;
 let videoTotalCost = 0;
 
 const GEMINI_VIDEO_MODELS = {
+    'gemini-omni-1.2-flash': 'Gemini Omni 1.2 Flash',
     'veo-3.1-generate-preview': 'Veo 3.1 Standard (Preview)',
     'veo-3.1-fast-generate-preview': 'Veo 3.1 Fast (Preview)',
     'veo-3.1-lite-generate-preview': 'Veo 3.1 Lite (Preview)',
     'gemini-omni-1.1-flash': 'Gemini Omni 1.1 Flash',
     'gemini-omni-flash-preview': 'Gemini Omni Flash Preview'
 };
+
+function isInteractionsVideoModel(model) {
+    return model === 'gemini-omni-1.2-flash';
+}
 
 // DOM Elements
 const videoApiKeyInput = document.getElementById('videoApiKey');
@@ -250,12 +255,13 @@ function updateDurationSecondsOptions() {
     const model = videoModelSelect.value;
     const isVeo2 = model.includes('veo-2');
     const isVeo3 = model.includes('veo-3');
+    const isOmni12 = isInteractionsVideoModel(model);
     const hasFirstOrLastFrame = assignedImages.some(img => img.role === 'image' || img.role === 'lastFrame');
 
     const currentVal = videoDurationSecondsSelect.value;
     videoDurationSecondsSelect.innerHTML = '<option value="" selected>Not Set (Default: 8)</option>';
 
-    if (hasFirstOrLastFrame) {
+    if (hasFirstOrLastFrame && !isOmni12) {
         const option = document.createElement('option');
         option.value = "8";
         option.textContent = "8 (Fixed for Image-to-Video)";
@@ -265,7 +271,9 @@ function updateDurationSecondsOptions() {
     } else {
         videoDurationSecondsSelect.disabled = false;
         let options = [];
-        if (isVeo2) {
+        if (isOmni12) {
+            options = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+        } else if (isVeo2) {
             options = [5, 6, 7, 8];
         } else if (isVeo3) {
             options = [4, 6, 8];
@@ -474,6 +482,12 @@ async function generateVideoContent() {
 
     try {
         const model = videoModelSelect.value;
+
+        if (isInteractionsVideoModel(model)) {
+            await generateVideoViaInteractions(model, prompt, startTime);
+            return;
+        }
+
         // Video generation uses predictLongRunning
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:predictLongRunning?key=${currentVideoApiKey}`;
         
@@ -688,7 +702,10 @@ async function recoverVideoOperation() {
 
     try {
         const pollStartIndex = logVideoApiCallStart(`Recover Polling: ${operationName}`, { method: 'Polling loop' });
-        const result = await pollVideoOperation(operationName);
+        const isInteraction = operationName.startsWith('interactions/');
+        const result = isInteraction
+            ? await pollVideoInteraction(operationName.replace(/^interactions\//, ''))
+            : await pollVideoOperation(operationName);
         const totalDuration = performance.now() - startTime;
 
         videoStatusMessage.textContent = 'Recovery complete!';
@@ -698,20 +715,25 @@ async function recoverVideoOperation() {
         // For now, use sensible defaults or a simplified estimation similar to generateVideoContent's fallback.
         const estimatedDurationSeconds = 8; // Default duration
         const estimatedSampleCount = 1; // Default sample count
-        const cost = calculateVideoCost(selectedVideoModel, 0, estimatedDurationSeconds, estimatedSampleCount);
+        const costModel = isInteraction ? 'gemini-omni-1.2-flash' : selectedVideoModel;
+        const cost = calculateVideoCost(costModel, 0, estimatedDurationSeconds, estimatedSampleCount);
         
         updateVideoApiCallLog(pollStartIndex, result, totalDuration, cost);
 
         // Handle Result
-        const videoResponse = result.response?.generateVideoResponse;
-        if (videoResponse?.generatedSamples?.[0]?.video?.uri) {
-             const videoUri = videoResponse.generatedSamples[0].video.uri;
-             videoTextOutput.textContent = `Success!\nVideo URI: ${videoUri}`;
-             displayGeneratedVideo(videoUri);
-        } else if (result.error) {
-             videoTextOutput.textContent = `Operation failed: ${JSON.stringify(result.error, null, 2)}`;
+        if (isInteraction) {
+            await handleInteractionVideoResult(result);
         } else {
-             videoTextOutput.textContent = 'Operation completed, but no video URI found.\nResult: ' + JSON.stringify(result, null, 2);
+            const videoResponse = result.response?.generateVideoResponse;
+            if (videoResponse?.generatedSamples?.[0]?.video?.uri) {
+                 const videoUri = videoResponse.generatedSamples[0].video.uri;
+                 videoTextOutput.textContent = `Success!\nVideo URI: ${videoUri}`;
+                 displayGeneratedVideo(videoUri);
+            } else if (result.error) {
+                 videoTextOutput.textContent = `Operation failed: ${JSON.stringify(result.error, null, 2)}`;
+            } else {
+                 videoTextOutput.textContent = 'Operation completed, but no video URI found.\nResult: ' + JSON.stringify(result, null, 2);
+            }
         }
     } catch (e) {
         if (e.name === 'AbortError') {
@@ -726,6 +748,222 @@ async function recoverVideoOperation() {
         recoverVideoButton.disabled = false;
         stopVideoGenerationButton.style.display = 'none';
         videoAbortController = null;
+    }
+}
+
+async function generateVideoViaInteractions(model, prompt, startTime) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/interactions?key=${currentVideoApiKey}`;
+
+    let inputPayload = prompt;
+    if (assignedImages.length > 0) {
+        inputPayload = [{ type: 'text', text: prompt }];
+        assignedImages.forEach(img => {
+            inputPayload.push({
+                type: 'image',
+                mime_type: img.mimeType || 'image/png',
+                data: img.base64
+            });
+        });
+    }
+
+    const durationSecondsValue = videoDurationSecondsSelect.value;
+    const aspectRatio = videoAspectRatioSelect.value;
+    const resolution = videoResolutionSelect.value;
+
+    const videoConfig = {};
+    if (durationSecondsValue) videoConfig.duration = `${parseInt(durationSecondsValue, 10)}s`;
+    if (aspectRatio) videoConfig.aspect_ratio = aspectRatio;
+    if (resolution) videoConfig.resolution = resolution;
+
+    const generationConfig = {
+        response_modalities: ['video', 'text']
+    };
+    if (Object.keys(videoConfig).length > 0) {
+        generationConfig.video_config = videoConfig;
+    }
+
+    const requestBody = {
+        model: model,
+        input: inputPayload,
+        background: true,
+        generation_config: generationConfig
+    };
+
+    const apiCallIndex = logVideoApiCallStart(endpoint, requestBody);
+
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Api-Revision': '2026-05-20'
+        },
+        body: JSON.stringify(requestBody),
+        signal: videoAbortController.signal
+    });
+
+    let data;
+    try {
+        data = await response.json();
+    } catch (parseErr) {
+        data = { error: { message: response.statusText, details: 'Failed to parse JSON response' } };
+    }
+
+    const initialStatus = (data.status || '').toLowerCase();
+    const actualDurationSeconds = durationSecondsValue ? parseInt(durationSecondsValue, 10) : 8;
+    const immediateCost = (initialStatus === 'completed') ? calculateVideoCost(model, 0, actualDurationSeconds, 1) : 0;
+
+    updateVideoApiCallLog(apiCallIndex, data, performance.now() - startTime, immediateCost);
+
+    if (!response.ok) throw new Error(data.error?.message || response.statusText);
+
+    const interactionId = data.id || (data.name ? data.name.replace(/^interactions\//, '') : null);
+    let finalResult = data;
+
+    if (interactionId) {
+        const opName = `interactions/${interactionId}`;
+        await saveOperationToHistory(opName, prompt);
+        if (typeof addToHistory === 'function') {
+            addToHistory({
+                type: 'operation',
+                name: opName,
+                prompt: prompt,
+                model: model,
+                timestamp: new Date().toISOString()
+            });
+        }
+
+        if (initialStatus !== 'completed') {
+            videoTextOutput.textContent = `Interaction started: ${interactionId}\nPolling for completion...`;
+            videoStatusMessage.textContent = 'Generating video via Interactions API... (this takes time)';
+            const pollStartIndex = logVideoApiCallStart(`Polling: ${opName}`, { method: 'Interactions polling loop' });
+            finalResult = await pollVideoInteraction(interactionId);
+            const totalDuration = performance.now() - startTime;
+            const cost = calculateVideoCost(model, 0, actualDurationSeconds, 1);
+            updateVideoApiCallLog(pollStartIndex, finalResult, totalDuration, cost);
+        }
+    }
+
+    videoStatusMessage.textContent = 'Generation complete!';
+    await handleInteractionVideoResult(finalResult);
+}
+
+async function pollVideoInteraction(interactionId) {
+    const pollUrl = `https://generativelanguage.googleapis.com/v1beta/interactions/${interactionId}?key=${currentVideoApiKey}`;
+
+    while (true) {
+        if (videoAbortController && videoAbortController.signal.aborted) {
+            const abortErr = new Error('Operation cancelled.');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+        }
+
+        const res = await fetch(pollUrl, {
+            headers: { 'Api-Revision': '2026-05-20' },
+            signal: videoAbortController ? videoAbortController.signal : undefined
+        });
+        const data = await res.json();
+
+        if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+
+        const status = (data.status || '').toLowerCase();
+        if (status === 'completed') {
+            return data;
+        }
+        if (status === 'failed' || status === 'cancelled') {
+            throw new Error(`Interaction ${status}: ${JSON.stringify(data.error || data)}`);
+        }
+
+        await new Promise(r => setTimeout(r, 3000));
+    }
+}
+
+async function handleInteractionVideoResult(result) {
+    let videoUri = null;
+    let videoBase64 = null;
+    let videoMimeType = 'video/mp4';
+
+    const steps = Array.isArray(result.steps) ? result.steps : [];
+    for (let i = steps.length - 1; i >= 0; i--) {
+        const step = steps[i];
+        if (Array.isArray(step.content)) {
+            for (let j = step.content.length - 1; j >= 0; j--) {
+                const item = step.content[j];
+                if (item.type === 'video' || (item.mime_type && item.mime_type.startsWith('video/')) || (item.mimeType && item.mimeType.startsWith('video/'))) {
+                    videoMimeType = item.mime_type || item.mimeType || 'video/mp4';
+                    if (item.uri) videoUri = item.uri;
+                    else if (item.data) videoBase64 = item.data;
+                    break;
+                }
+            }
+        }
+        if (!videoUri && !videoBase64 && step.output) {
+            if (step.output.uri) videoUri = step.output.uri;
+            else if (step.output.data || step.output.dataBytesBase64) videoBase64 = step.output.data || step.output.dataBytesBase64;
+            videoMimeType = step.output.mimeType || step.output.mime_type || videoMimeType;
+        }
+        if (videoUri || videoBase64) break;
+    }
+
+    if (!videoUri && !videoBase64 && Array.isArray(result.outputs)) {
+        for (let i = result.outputs.length - 1; i >= 0; i--) {
+            const item = result.outputs[i];
+            if (item.type === 'video' || (item.mime_type && item.mime_type.startsWith('video/'))) {
+                videoMimeType = item.mime_type || 'video/mp4';
+                if (item.uri) videoUri = item.uri;
+                else if (item.data) videoBase64 = item.data;
+                break;
+            }
+        }
+    }
+
+    if (videoUri) {
+        videoTextOutput.textContent = `Success!\nVideo URI: ${videoUri}`;
+        await displayGeneratedVideo(videoUri);
+    } else if (videoBase64) {
+        videoTextOutput.textContent = `Success!\nReceived inline video (${videoMimeType}).`;
+        displayGeneratedVideoBase64(videoBase64, videoMimeType);
+    } else if (result.error) {
+        videoTextOutput.textContent = `Interaction failed: ${JSON.stringify(result.error, null, 2)}`;
+    } else {
+        videoTextOutput.textContent = 'Interaction completed, but no video payload was found.\nResult: ' + JSON.stringify(result, null, 2);
+    }
+}
+
+function displayGeneratedVideoBase64(base64Data, mimeType = 'video/mp4') {
+    if (!videoOutputContainer) return;
+
+    const binaryStr = atob(base64Data);
+    const bytes = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const videoUrl = URL.createObjectURL(blob);
+
+    const now = new Date();
+    const dateTimeString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
+    const filename = `gemini_video_${dateTimeString}.mp4`;
+
+    videoOutputContainer.style.display = 'flex';
+    videoOutputContainer.innerHTML = `
+        <video controls autoplay loop>
+            <source src="${videoUrl}" type="${mimeType}">
+            Your browser does not support the video tag.
+        </video>
+        <div style="margin-top: 10px;">
+            <a href="${videoUrl}" download="${filename}" class="button" style="text-decoration:none; background:#28a745; color:white; padding:5px 10px; border-radius:4px;">Download Video</a>
+        </div>
+    `;
+    videoStatusMessage.textContent = 'Video ready!';
+
+    if (typeof addToHistory === 'function') {
+        addToHistory({
+            type: 'video',
+            url: videoUrl,
+            data: blob,
+            filename: filename,
+            timestamp: new Date().toISOString()
+        });
     }
 }
 

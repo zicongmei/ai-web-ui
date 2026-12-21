@@ -377,7 +377,7 @@ function updateDebugPreview() {
     };
 
     if (useSearch) request.tools = [{ google_search: {} }];
-    if (model.startsWith('gemini-3')) {
+    if (supportsThinkingLevel(model)) {
         request.generationConfig.thinkingConfig = { thinkingLevel };
     }
 
@@ -781,7 +781,7 @@ async function generateNextChapter(id) {
         generationConfig: { temperature: 0.7 }
     };
 
-    if (useThought && model.startsWith('gemini-3')) {
+    if (useThought && supportsThinkingLevel(model)) {
         request.generationConfig.thinkingConfig = { thinkingLevel: 'low' };
     }
 
@@ -1020,7 +1020,7 @@ async function generateAbstract() {
     };
 
     if (useSearch) request.tools = [{ google_search: {} }];
-    if (model.startsWith('gemini-3')) {
+    if (supportsThinkingLevel(model)) {
         request.generationConfig.thinkingConfig = { thinkingLevel };
     }
 
@@ -1398,9 +1398,13 @@ function addStoryDebugLog(title, url, method, request, response) {
 }
 
 // Model Options
+function supportsThinkingLevel(model) {
+    return model.startsWith('gemini-3') || model.startsWith('gemini-4') || model === 'gemini-helium';
+}
+
 function updateModelOptions() {
-    const isGemini3 = modelSelect.value.startsWith('gemini-3');
-    if (isGemini3) {
+    const usesThinkingLevel = supportsThinkingLevel(modelSelect.value);
+    if (usesThinkingLevel) {
         thinkingLevelGroup.classList.remove('hidden');
         useGoogleSearchCheckbox.parentElement.classList.remove('hidden'); // Google search usually supported on newer models
     } else {

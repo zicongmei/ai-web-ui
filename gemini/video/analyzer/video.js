@@ -17,6 +17,10 @@ let totalEstimatedCost = 0;
 
 // Gemini Models suitable for Video Analysis
 const GEMINI_VIDEO_MODELS = {
+    'gemini-4-carbon': 'Gemini 4 Carbon',
+    'gemini-4-neon': 'Gemini 4 Neon',
+    'gemini-helium': 'Gemini Helium',
+    'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
     'gemini-3.8-flash': 'Gemini 3.8 Flash',
     'gemini-3.7-flash': 'Gemini 3.7 Flash',
     'gemini-3.6-flash': 'Gemini 3.6 Flash',
