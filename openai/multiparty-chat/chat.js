@@ -636,43 +636,13 @@ async function generateResponseForRole(targetRole) {
 
         promptText += `${targetRole}:`;
 
-        const stopSequences = [];
-        const MAX_STOP_SEQUENCES = 5;
-
-        const allPossibleSpeakers = new Set();
-        allPossibleSpeakers.add(userName);
-        allPossibleSpeakers.add('Narrator');
-        allPossibleSpeakers.add('System');
-        botRoles.forEach(role => allPossibleSpeakers.add(role));
-        
-        const sortedSpeakers = Array.from(allPossibleSpeakers).sort((a, b) => {
-            if (a === 'System') return -1;
-            if (b === 'System') return 1;
-            if (a === 'Narrator') return -1;
-            if (b === 'Narrator') return 1;
-            if (a === userName && b !== 'System' && b !== 'Narrator') return -1;
-            if (b === userName && a !== 'System' && a !== 'Narrator') return 1;
-            return a.localeCompare(b);
-        });
-
-        for (const speaker of sortedSpeakers) {
-            if (speaker !== targetRole) {
-                if (stopSequences.length < MAX_STOP_SEQUENCES) {
-                    stopSequences.push(`\n${speaker}:`);
-                } else {
-                    break; 
-                }
-            }
-        }
-        
         const messages = [];
         messages.push({ role: 'user', content: promptText });
 
         const requestBody = {
             model: selectedModel,
             messages: messages,
-            temperature: 0.7,
-            stop: stopSequences
+            temperature: 0.7
         };
 
         if (activeReactions) {
