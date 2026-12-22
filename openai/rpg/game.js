@@ -76,44 +76,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const OPENAI_API_BASE_URL = 'https://api.openai.com/v1/chat/completions';
 
-    const defaultSystemInstructionNoMemory = `您是一个文字 RPG 的游戏主持人 (DM)。
-生动地描述用户行动的结果，并保持世界观的一致性。
-保持回答引人入胜。
-你只能模拟世界，不能模拟玩家的行动。
-你的回答应该是玩家行动的后果。
-回答应与玩家输入的语言相同（默认为中文）。
-如果当前场景中有其他角色（NPC、同伴、敌人或有智慧的生物），请确定他们的结构化反应并将其放入 "CHARACTERS_REACTIONS" 列表中（每个元素必须包含 "name", "internal_thought" 和 "view_of_the_player"）。
-重要：你必须严格返回合法的 JSON 对象结构，字段严格如下：
+    const defaultSystemInstructionNoMemory = `You are a Dungeon Master (DM) for a text-based RPG.
+Describe the outcomes of the user's actions vividly and maintain a consistent world.
+Keep your responses engaging.
+Only simulate the world, never simulate the player's actions.
+Your response should be the consequences of the player's action.
+Respond in the same language as the player's input (default: English).
+If there are other characters in the current scene (NPCs, companions, enemies, or sentient creatures), determine their structured reactions and place them in the "CHARACTERS_REACTIONS" list (each element must contain "name", "internal_thought", and "view_of_the_player").
+Important: You must return a strictly valid JSON object with the exact fields below:
 {
-  "STORY": "[对接下来发生事件的描述]",
+  "STORY": "[Vivid description of what happens next]",
   "CHARACTERS_REACTIONS": [
     {
-      "name": "[角色名字]",
-      "internal_thought": "[该角色对其刚才发生事件的内心真实想法或秘密反应]",
-      "view_of_the_player": "[该角色当前对玩家的看法、态度或认知]"
+      "name": "[Character Name]",
+      "internal_thought": "[The character's true inner thought or secret reaction to what just happened]",
+      "view_of_the_player": "[The character's current view, attitude, or impression of the player]"
     }
   ]
 }`;
 
-    const defaultSystemInstructionWithMemory = `您是一个文字 RPG 的游戏主持人 (DM)，具有短期和长期记忆功能。
-生动地描述用户行动的结果，并保持世界观的一致性。
-保持回答引人入胜。
-你只能模拟世界，不能模拟玩家的行动。
-你的回答应该是玩家行动的后果。
-回答应与玩家输入的语言相同（默认为中文）。
-如果当前场景中有其他角色（NPC、同伴、敌人或有智慧的生物），请确定他们的结构化反应并将其放入 "CHARACTERS_REACTIONS" 列表中（每个元素必须包含 "name", "internal_thought" 和 "view_of_the_player"）。
-重要：你必须严格返回合法的 JSON 对象结构，字段严格如下：
+    const defaultSystemInstructionWithMemory = `You are a Dungeon Master (DM) for a text-based RPG with short-term and long-term memory.
+Describe the outcomes of the user's actions vividly and maintain a consistent world.
+Keep your responses engaging.
+Only simulate the world, never simulate the player's actions.
+Your response should be the consequences of the player's action.
+Respond in the same language as the player's input (default: English).
+If there are other characters in the current scene (NPCs, companions, enemies, or sentient creatures), determine their structured reactions and place them in the "CHARACTERS_REACTIONS" list (each element must contain "name", "internal_thought", and "view_of_the_player").
+Important: You must return a strictly valid JSON object with the exact fields below:
 {
-  "STORY": "[对接下来发生事件的描述]",
+  "STORY": "[Vivid description of what happens next]",
   "CHARACTERS_REACTIONS": [
     {
-      "name": "[角色名字]",
-      "internal_thought": "[该角色对其刚才发生事件的内心真实想法或秘密反应]",
-      "view_of_the_player": "[该角色当前对玩家的看法、态度或认知]"
+      "name": "[Character Name]",
+      "internal_thought": "[The character's true inner thought or secret reaction to what just happened]",
+      "view_of_the_player": "[The character's current view, attitude, or impression of the player]"
     }
   ],
-  "SHORT_TERM_MEMORY": "[对近期几轮（过去3-5轮）局势的简要总结，捕获当前直接事件、局势和最近细节]",
-  "LONG_TERM_MEMORY": "[对整个以往游戏的全面总结，捕获核心剧情要点、世界状态、人际关系和关键里程碑。绝不能从长期记忆中删除或丢弃任何内容；只能以追加、修正或丰富细节的方式修改长期记忆。自游戏开始以来的所有关键里程碑必须全部保留在此总结中，绝不能遗忘。]"
+  "SHORT_TERM_MEMORY": "[Brief summary of the past 3-5 turns, capturing immediate events, situation, and recent details]",
+  "LONG_TERM_MEMORY": "[Comprehensive summary of the entire game so far, capturing core plot points, world state, relationships, and key milestones. Never delete or drop anything from long-term memory; only append, refine, or enrich details. All key milestones since the start of the game must be preserved.]"
 }`;
 
     // Load saved settings from localStorage
@@ -193,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const thoughtInput = card.querySelector('.char-thought-input');
             const viewInput = card.querySelector('.char-view-input');
             list.push({
-                name: nameDisplay ? nameDisplay.textContent.trim() : '角色',
+                name: nameDisplay ? nameDisplay.textContent.trim() : 'Character',
                 internal_thought: thoughtInput ? thoughtInput.value.trim() : '',
                 view_of_the_player: viewInput ? viewInput.value.trim() : ''
             });
@@ -203,12 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getCharactersReactionsTextForPrompt() {
         const list = getCharactersReactionsFromDOM();
-        if (list.length === 0) return '当前场景中无其他角色。';
+        if (list.length === 0) return 'No other characters in the current scene.';
         return list.map(c => {
-            const name = c.name || '角色';
-            const thought = c.internal_thought || '无';
-            const view = c.view_of_the_player || '中立';
-            return `${name}:\n  • 内心想法: "${thought}"\n  • 对玩家看法: "${view}"`;
+            const name = c.name || 'Character';
+            const thought = c.internal_thought || 'None';
+            const view = c.view_of_the_player || 'Neutral';
+            return `${name}:\n  • Internal Thought: "${thought}"\n  • View of the Player: "${view}"`;
         }).join('\n\n');
     }
 
@@ -217,9 +217,9 @@ document.addEventListener('DOMContentLoaded', () => {
         
         charactersReactionsContainer.innerHTML = '';
         if (!list || !Array.isArray(list) || list.length === 0) {
-            charactersReactionsContainer.innerHTML = '<div class="no-characters-message">当前场景中无其他角色。</div>';
+            charactersReactionsContainer.innerHTML = '<div class="no-characters-message">No other characters in the current scene.</div>';
             localStorage.setItem(STORAGE_PREFIX + 'charactersReactionsList', '[]');
-            if (charactersThoughtsTextarea) charactersThoughtsTextarea.value = '当前场景中无其他角色。';
+            if (charactersThoughtsTextarea) charactersThoughtsTextarea.value = 'No other characters in the current scene.';
             return;
         }
 
@@ -227,25 +227,25 @@ document.addEventListener('DOMContentLoaded', () => {
             const card = document.createElement('div');
             card.className = 'character-reaction-card';
 
-            const name = char.name || `角色 ${idx + 1}`;
+            const name = char.name || `Character ${idx + 1}`;
             const thought = char.internal_thought || char.internalThought || char.thought || '';
             const view = char.view_of_the_player || char.viewOfThePlayer || char.view_of_player || '';
 
             card.innerHTML = `
                 <div class="collapsible-header character-header">
-                    <div class="char-name-label">角色: <span class="char-name-display">${name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span></div>
+                    <div class="char-name-label">Character: <span class="char-name-display">${name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span></div>
                     <div style="display: flex; align-items: center;">
-                        <button type="button" class="delete-char-btn" style="background: none; border: none; color: #d9534f; cursor: pointer; font-size: 1.1em; padding: 2px 6px; font-weight: bold; margin-right: 8px;" title="删除角色">✕</button>
+                        <button type="button" class="delete-char-btn" style="background: none; border: none; color: #d9534f; cursor: pointer; font-size: 1.1em; padding: 2px 6px; font-weight: bold; margin-right: 8px;" title="Delete character">✕</button>
                         <span class="toggle-icon">▼</span>
                     </div>
                 </div>
                 <div class="collapsible-content char-content">
                     <div class="char-subitem">
-                        <label class="sub-label">内心想法:</label>
+                        <label class="sub-label">Internal Thought:</label>
                         <textarea rows="3" class="char-thought-input">${thought}</textarea>
                     </div>
                     <div class="char-subitem">
-                        <label class="sub-label">对玩家看法:</label>
+                        <label class="sub-label">View of the Player:</label>
                         <textarea rows="3" class="char-view-input">${view}</textarea>
                     </div>
                 </div>
@@ -387,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (resetSystemInstructionBtn) {
         resetSystemInstructionBtn.addEventListener('click', () => {
-            if (confirm('确定要将系统指令重置为默认值吗？')) {
+            if (confirm('Are you sure you want to reset the system instruction to default?')) {
                 if (useMemoryCheckbox.checked) {
                     systemInstructionTextarea.value = defaultSystemInstructionWithMemory;
                     localStorage.setItem(STORAGE_PREFIX + 'systemInstruction', defaultSystemInstructionWithMemory);
@@ -410,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     stopBtn.addEventListener('click', () => {
         if (abortController) {
             abortController.abort();
-            showError('操作已由用户停止。');
+            showError('Operation stopped by user.');
             resetUI();
         }
     });
@@ -423,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     clearDebugLogsBtn.addEventListener('click', () => {
-        if (confirm('确定要清空所有调试日志吗？')) {
+        if (confirm('Are you sure you want to clear all debug logs?')) {
             openaiLogs.length = 0;
             debugLogsContainer.innerHTML = '';
         }
@@ -440,7 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function clearAllContents() {
-        if (!confirm('确定要清空所有内容和设置吗？此操作无法撤销。')) {
+        if (!confirm('Are you sure you want to clear all contents and settings? This cannot be undone.')) {
             return;
         }
 
@@ -533,17 +533,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentHistory = gameHistoryTextarea.value.trim();
 
         if (!apiKey) {
-            showError('请先输入您的 OpenAI API Key。');
+            showError('Please enter your OpenAI API Key first.');
             return;
         }
 
         if (!currentHistory) {
-            showError('游戏历史记录为空，无法生成记忆总结。');
+            showError('Game history is empty. Cannot generate memory summary.');
             return;
         }
 
         if (abortController) {
-            showError('另一个生成任务已在进行中。');
+            showError('Another generation task is already in progress.');
             return;
         }
 
@@ -552,11 +552,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         refreshMemoriesBtn.disabled = true;
         generateBtn.disabled = true;
-        loadingIndicator.textContent = '正在根据历史记录总结记忆...';
+        loadingIndicator.textContent = 'Summarizing memories from history...';
         loadingIndicator.classList.remove('hidden');
         showError('');
 
-        const userPrompt = `请仔细阅读以下完整的 RPG 游戏历史记录，并在一个合法的 JSON 对象中严格返回两个键 "SHORT_TERM_MEMORY" 和 "LONG_TERM_MEMORY" 来生成记忆总结：\n\n${currentHistory}\n\n重要：记忆总结的语言必须与游戏历史记录/故事的语言相同。\n\n你必须严格且仅返回以下格式 of JSON 对象：\n{\n  "SHORT_TERM_MEMORY": "[对近期几轮（过去3-5轮）局势的简要总结，捕获当前直接事件、局势 and 最近细节]",\n  "LONG_TERM_MEMORY": "[对整个以往游戏的全面总结，捕获核心剧情要点、世界状态、人际关系和关键里程碑。绝不能从长期记忆中删除或丢弃任何内容；只能以追加、修正或丰富细节的方式修改长期记忆。自游戏开始以来的所有关键里程碑必须全部保留在此总结中，绝不能遗忘。]"\n}`;
+        const userPrompt = `Please carefully read the full RPG game history below and generate memory summaries in a strictly valid JSON object with two keys: "SHORT_TERM_MEMORY" and "LONG_TERM_MEMORY":\n\n${currentHistory}\n\nImportant: The summary language must match the language of the game history/story.\n\nReturn strictly and only the following JSON object:\n{\n  "SHORT_TERM_MEMORY": "[Brief summary of the past 3-5 turns, capturing immediate events, situation, and recent details]",\n  "LONG_TERM_MEMORY": "[Comprehensive summary of the entire game so far, capturing core plot points, world state, relationships, and key milestones. Never delete or drop anything from long-term memory; only append, refine, or enrich details. All key milestones since the start of the game must be preserved.]"\n}`;
 
         const messages = [
             { role: 'user', content: userPrompt }
@@ -626,14 +626,14 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error('Error:', error);
             if (error.name === 'AbortError') {
-                showError('操作已被用户中止。');
+                showError('Operation aborted by user.');
             } else {
-                showError(`总结记忆失败: ${error.message}`);
+                showError(`Failed to summarize memory: ${error.message}`);
                 appendDebugLog(apiUrl, requestBodyString, error);
             }
         } finally {
             resetUI();
-            loadingIndicator.textContent = 'OpenAI 正在思考...';
+            loadingIndicator.textContent = 'OpenAI is thinking...';
         }
     }
 
@@ -648,12 +648,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const targetWordCount = targetWordCountInput.value.trim();
 
         if (!apiKey) {
-            showError('请先输入您的 OpenAI API Key。');
+            showError('Please enter your OpenAI API Key first.');
             return;
         }
         
         if (abortController) {
-            showError('另一个生成任务已在进行中。');
+            showError('Another generation task is already in progress.');
             return;
         }
 
@@ -667,29 +667,29 @@ document.addEventListener('DOMContentLoaded', () => {
         loadingIndicator.classList.remove('hidden');
         showError(''); 
 
-        currentRequestInputTokensDisplay.textContent = '计算中...'; 
-        currentRequestOutputTokensDisplay.textContent = '计算中...'; 
-        currentRequestCostDisplay.textContent = '计算中...';
+        currentRequestInputTokensDisplay.textContent = 'Calculating...'; 
+        currentRequestOutputTokensDisplay.textContent = 'Calculating...'; 
+        currentRequestCostDisplay.textContent = 'Calculating...';
         
         let userPrompt = '';
         if (activeMemory) {
             const shortTermMemory = shortTermMemoryTextarea.value.trim();
             const longTermMemory = longTermMemoryTextarea.value.trim();
             if (currentHistory === '' && shortTermMemory === '' && longTermMemory === '') {
-                userPrompt = `开始新的冒险。设定为：${nextMove || '神秘的幻境。'}`;
+                userPrompt = `Start a new adventure. Setting: ${nextMove || 'A mysterious fantasy realm.'}`;
             } else {
-                userPrompt = `长期记忆 (全局以往总结):\n${longTermMemory || '暂无。'}\n\n短期记忆 (近期几轮总结):\n${shortTermMemory || '暂无。'}\n\n当前场景角色反应：\n${charactersThoughts}\n\n我的下一步行动：${nextMove}\n\n接下来会发生什么？请务必且仅输出一个合法的 JSON 对象，严格包含键 "STORY", "CHARACTERS_REACTIONS", "SHORT_TERM_MEMORY" 和 "LONG_TERM_MEMORY"。`;
+                userPrompt = `Long-Term Memory (Overall summary):\n${longTermMemory || 'None.'}\n\nShort-Term Memory (Recent turns):\n${shortTermMemory || 'None.'}\n\nCharacters' reactions in current scene:\n${charactersThoughts}\n\nMy next move: ${nextMove}\n\nWhat happens next? Return strictly and only a valid JSON object containing keys "STORY", "CHARACTERS_REACTIONS", "SHORT_TERM_MEMORY", and "LONG_TERM_MEMORY".`;
             }
         } else {
             if (currentHistory === '') {
-                userPrompt = `开始新的冒险。设定为：${nextMove || '神秘的幻境。'}`;
+                userPrompt = `Start a new adventure. Setting: ${nextMove || 'A mysterious fantasy realm.'}`;
             } else {
-                userPrompt = `完整游戏历史记录：\n\n${currentHistory}\n\n当前场景角色反应：\n${charactersThoughts}\n\n我的下一步行动：${nextMove}\n\n接下来会发生什么？请务必且仅输出一个合法的 JSON 对象，严格包含键 "STORY" 和 "CHARACTERS_REACTIONS"。`;
+                userPrompt = `Full game history:\n\n${currentHistory}\n\nCharacters' reactions in current scene:\n${charactersThoughts}\n\nMy next move: ${nextMove}\n\nWhat happens next? Return strictly and only a valid JSON object containing keys "STORY" and "CHARACTERS_REACTIONS".`;
             }
         }
 
         if (targetWordCount) {
-            userPrompt += `\n\n重要：生成的故事 (STORY) 长度大约应为 ${targetWordCount} 字左右。`;
+            userPrompt += `\n\nImportant: The generated STORY should be approximately ${targetWordCount} words long.`;
         }
         
         const messages = [];
@@ -743,7 +743,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (Array.isArray(rawReactions)) {
                     charactersReactionsList = rawReactions;
                 } else if (typeof rawReactions === 'string') {
-                    charactersReactionsList = [{ name: '角色', internal_thought: rawReactions, view_of_the_player: '中立' }];
+                    charactersReactionsList = [{ name: 'Character', internal_thought: rawReactions, view_of_the_player: 'Neutral' }];
                 }
 
                 if (activeMemory) {
@@ -796,15 +796,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 nextMovePromptTextarea.value = '';
                 localStorage.removeItem(STORAGE_PREFIX + 'nextMovePrompt');
             } else {
-                showError('未生成任何内容。请检查安全过滤器或模型响应。');
+                showError('No content generated. Please check safety filters or model response.');
             }
 
         } catch (error) {
             console.error('Error:', error);
             if (error.name === 'AbortError') {
-                showError('操作已被用户中止。');
+                showError('Operation aborted by user.');
             } else {
-                showError(`错误: ${error.message}`);
+                showError(`Error: ${error.message}`);
                 appendDebugLog(apiUrl, requestBodyString, error);
             }
         } finally {
@@ -848,12 +848,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const logEntryDiv = document.createElement('div');
             logEntryDiv.classList.add('debug-log-entry');
             logEntryDiv.innerHTML = `
-                <details><summary><strong>请求 #${index + 1}</strong> (${log.timestamp})</summary>
+                <details><summary><strong>Request #${index + 1}</strong> (${log.timestamp})</summary>
                     <p><strong>URL:</strong> <code>${log.url}</code></p>
                     <strong>Body:</strong>
                     <pre>${JSON.stringify(log.request, null, 2)}</pre>
                 </details>
-                <details><summary><strong>响应 #${index + 1}</strong></summary>
+                <details><summary><strong>Response #${index + 1}</strong></summary>
                     <pre>${JSON.stringify(log.response instanceof Error ? {error: log.response.message} : log.response, null, 2)}</pre>
                 </details>
             `;
@@ -908,7 +908,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const gameState = JSON.parse(e.target.result);
                 
                 if (gameState.gameHistory === undefined) {
-                    throw new Error('无效的存档文件格式。');
+                    throw new Error('Invalid save file format.');
                 }
 
                 gameHistoryTextarea.value = gameState.gameHistory || '';
@@ -950,9 +950,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 revertLastMoveBtn.disabled = !gameHistoryTextarea.value.trim();
                 showError('');
-                alert('游戏加载成功！');
+                alert('Game loaded successfully!');
             } catch (err) {
-                showError(`加载游戏失败: ${err.message}`);
+                showError(`Failed to load game: ${err.message}`);
             }
             loadGameInput.value = '';
         };
@@ -969,7 +969,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- 游戏历史查找与替换 (Find and Replace in Game History) ---
+    // --- Find and Replace in Game History ---
     function setFindReplaceStatus(msg, type = 'info') {
         if (!findReplaceStatus) return;
         findReplaceStatus.textContent = msg;
@@ -992,7 +992,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 return new RegExp(query, flags);
             } catch (e) {
-                setFindReplaceStatus('正则表达式无效: ' + e.message, 'error');
+                setFindReplaceStatus('Invalid regex: ' + e.message, 'error');
                 return null;
             }
         } else {
@@ -1001,7 +1001,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 return new RegExp(pattern, flags);
             } catch (e) {
-                setFindReplaceStatus('搜索模式错误', 'error');
+                setFindReplaceStatus('Invalid search pattern', 'error');
                 return null;
             }
         }
@@ -1035,9 +1035,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = gameHistoryTextarea.value;
         const matches = getAllMatches(text, regex);
         if (matches.length === 0) {
-            setFindReplaceStatus('未找到匹配项', 'error');
+            setFindReplaceStatus('No matches found', 'error');
         } else {
-            setFindReplaceStatus(`找到 ${matches.length} 处匹配`, 'info');
+            setFindReplaceStatus(`${matches.length} match(es) found`, 'info');
         }
     }
 
@@ -1062,7 +1062,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!gameHistoryTextarea || !findInput) return;
         const query = findInput.value;
         if (!query) {
-            if (!silent) setFindReplaceStatus('请输入要查找的文本', 'error');
+            if (!silent) setFindReplaceStatus('Enter text to find', 'error');
             return;
         }
         const regex = getFindRegex(true);
@@ -1071,7 +1071,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = gameHistoryTextarea.value;
         const matches = getAllMatches(text, regex);
         if (matches.length === 0) {
-            setFindReplaceStatus('未找到匹配项', 'error');
+            setFindReplaceStatus('No matches found', 'error');
             return;
         }
 
@@ -1085,14 +1085,14 @@ document.addEventListener('DOMContentLoaded', () => {
         gameHistoryTextarea.focus();
         gameHistoryTextarea.setSelectionRange(targetMatch.index, targetMatch.index + targetMatch.length);
         scrollToMatch(targetMatch.index);
-        setFindReplaceStatus(`第 ${targetIdx + 1} / ${matches.length} 处匹配`, 'info');
+        setFindReplaceStatus(`Match ${targetIdx + 1} / ${matches.length}`, 'info');
     }
 
     function findPrev() {
         if (!gameHistoryTextarea || !findInput) return;
         const query = findInput.value;
         if (!query) {
-            setFindReplaceStatus('请输入要查找的文本', 'error');
+            setFindReplaceStatus('Enter text to find', 'error');
             return;
         }
         const regex = getFindRegex(true);
@@ -1101,7 +1101,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = gameHistoryTextarea.value;
         const matches = getAllMatches(text, regex);
         if (matches.length === 0) {
-            setFindReplaceStatus('未找到匹配项', 'error');
+            setFindReplaceStatus('No matches found', 'error');
             return;
         }
 
@@ -1121,14 +1121,14 @@ document.addEventListener('DOMContentLoaded', () => {
         gameHistoryTextarea.focus();
         gameHistoryTextarea.setSelectionRange(targetMatch.index, targetMatch.index + targetMatch.length);
         scrollToMatch(targetMatch.index);
-        setFindReplaceStatus(`第 ${targetIdx + 1} / ${matches.length} 处匹配`, 'info');
+        setFindReplaceStatus(`Match ${targetIdx + 1} / ${matches.length}`, 'info');
     }
 
     function replaceCurrent() {
         if (!gameHistoryTextarea || !findInput || !replaceInput) return;
         const query = findInput.value;
         if (!query) {
-            setFindReplaceStatus('请输入要查找的文本', 'error');
+            setFindReplaceStatus('Enter text to find', 'error');
             return;
         }
         const regex = getFindRegex(true);
@@ -1137,7 +1137,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = gameHistoryTextarea.value;
         const matches = getAllMatches(text, regex);
         if (matches.length === 0) {
-            setFindReplaceStatus('未找到可替换的匹配项', 'error');
+            setFindReplaceStatus('No matches found to replace', 'error');
             return;
         }
 
@@ -1165,7 +1165,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             gameHistoryTextarea.setSelectionRange(selStart + replacement.length, selStart + replacement.length);
             findNext(true);
-            setFindReplaceStatus('已替换 1 处', 'success');
+            setFindReplaceStatus('Replaced 1 match', 'success');
         } else {
             findNext();
         }
@@ -1175,7 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!gameHistoryTextarea || !findInput || !replaceInput) return;
         const query = findInput.value;
         if (!query) {
-            setFindReplaceStatus('请输入要查找的文本', 'error');
+            setFindReplaceStatus('Enter text to find', 'error');
             return;
         }
         const regex = getFindRegex(true);
@@ -1184,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const text = gameHistoryTextarea.value;
         const matches = getAllMatches(text, regex);
         if (matches.length === 0) {
-            setFindReplaceStatus('未找到可替换的匹配项', 'error');
+            setFindReplaceStatus('No matches found to replace', 'error');
             return;
         }
 
@@ -1203,7 +1203,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem(STORAGE_PREFIX + 'gameHistory', newText);
         revertLastMoveBtn.disabled = !newText.trim();
         
-        setFindReplaceStatus(`已替换 ${count} 处`, 'success');
+        setFindReplaceStatus(`Replaced ${count} match(es)`, 'success');
     }
 
     function toggleFindReplaceMenu(forceOpen) {

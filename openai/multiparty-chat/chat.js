@@ -6,23 +6,23 @@ let userName = 'User'; // Default user name
 let currentApiKey = '';
 let selectedModel = 'gpt-6.2-sol';
 
-const defaultSystemInstructionNoReactions = '你的任务是编写此聊天/角色扮演中的消息。使用 *星号* 表示动作，使用 (括号) 表示角色的内心想法。永远不要尝试“结束”角色扮演。这是一个永无止境的角色扮演。不允许发送多行消息 - 每条独立消息必须是一个段落。避免不必要且无新意的重复。编写下一条消息 - 记住要让它们有趣、真实、具描述性、自然、吸引人且富有创意。使用与输入或之前对话相同的语言。不要在回复文本中包含想法。'; 
+const defaultSystemInstructionNoReactions = 'Your task is to write the messages in this chat/roleplay. Use *asterisks* for actions, and (parentheses) for the internal thought processes of a character. NEVER try to "wrap up" the roleplay. This is a never-ending roleplay. Multi-line messages are not allowed - each individual message must be a single paragraph. Avoid unnecessary and unoriginal repetition of previous messages. Write the next message - remember to make them interesting, authentic, descriptive, natural, engaging, and creative. Use the same language as input or previous dialog. Do not include the thought in response text.'; 
 
-const defaultSystemInstructionWithReactions = `你的任务是编写此聊天/角色扮演中的消息。使用 *星号* 表示动作。
-永远不要尝试“结束”角色扮演。这是一个永无止境的角色扮演。
-不允许发送多行消息 - 每条独立消息必须是一个段落。
-避免不必要且无新意的重复。
-编写下一条消息 - 记住要让它们有趣、真实、具描述性、自然、吸引人且富有创意。
-使用与输入或之前对话相同的语言。
-如果是场景中的角色，请确定他们的结构化反应。
-重要：你必须严格返回合法的 JSON 对象结构，字段严格如下：
+const defaultSystemInstructionWithReactions = `Your task is to write the messages in this chat/roleplay. Use *asterisks* for actions.
+NEVER try to "wrap up" the roleplay. This is a never-ending roleplay.
+Multi-line messages are not allowed - each individual message must be a single paragraph.
+Avoid unnecessary and unoriginal repetition of previous messages.
+Write the next message - remember to make them interesting, authentic, descriptive, natural, engaging, and creative.
+Use the same language as input or previous dialog.
+If there are characters in the scene, determine their structured reactions.
+Important: You must return a strictly valid JSON object with the exact fields below:
 {
-  "MESSAGE": "[该角色说出的聊天回复消息]",
+  "MESSAGE": "[The chat reply message spoken by the character]",
   "CHARACTERS_REACTIONS": [
     {
-      "name": "[角色名字]",
-      "internal_thought": "[该角色对其刚才对话的内心真实想法或秘密反应]",
-      "view_of_the_player": "[该角色当前对玩家（用户）的看法、态度或认知]"
+      "name": "[Character Name]",
+      "internal_thought": "[The character's true inner thought or secret reaction to the recent conversation]",
+      "view_of_the_player": "[The character's current view, attitude, or impression of the player (user)]"
     }
   ]
 }`;
@@ -179,9 +179,9 @@ function setUserName() {
 }
 
 function updateUserMessagePlaceholder() {
-    const displayUserName = userName || '用户'; 
-    messageInput.placeholder = `输入 ${displayUserName} 的消息...`;
-    sendUserMessageButton.textContent = `作为 ${displayUserName} 添加`;
+    const displayUserName = userName || 'User'; 
+    messageInput.placeholder = `Type a message as ${displayUserName}...`;
+    sendUserMessageButton.textContent = `Add as ${displayUserName}`;
 }
 
 // --- Font Size ---
@@ -219,7 +219,7 @@ function loadRolesFromLocalStorage() {
 function addRole() {
     const name = newRoleNameInput.value.trim();
     if (!name) return;
-    if (botRoles.includes(name) || name === userName || name === '旁白' || name === 'System') { 
+    if (botRoles.includes(name) || name === userName || name === 'Narrator' || name === 'System') { 
         errorMessageDiv.textContent = `Role name "${name}" is reserved or already exists.`;
         setTimeout(() => errorMessageDiv.textContent = '', 3000);
         return;
@@ -409,7 +409,7 @@ function addNarratorMessage() {
 
     if (document.activeElement) document.activeElement.blur();
 
-    chatHistory.push({ speaker: '旁白', text: text });
+    chatHistory.push({ speaker: 'Narrator', text: text });
 
     narratorMessageInput.value = '';
     adjustNarratorTextareaHeight(); 
@@ -449,20 +449,20 @@ async function regenerateLastLine() {
     if (chatHistory.length === 0) return;
     
     const lastEntry = chatHistory[chatHistory.length - 1];
-    const generatableRoles = [userName, '旁白', ...botRoles];
+    const generatableRoles = [userName, 'Narrator', ...botRoles];
     if (generatableRoles.includes(lastEntry.speaker)) {
         chatHistory.pop();
         renderChatHistory();
         saveChatHistory();
         await generateResponseForRole(lastEntry.speaker);
     } else {
-        errorMessageDiv.textContent = '无法重新生成：最后一行消息的发言角色不可自动生成。';
+        errorMessageDiv.textContent = 'Cannot regenerate: the last message speaker cannot be auto-generated.';
         setTimeout(() => errorMessageDiv.textContent = '', 3000);
     }
 }
 
 function clearAllHistory() {
-    if (confirm('确定要清空所有聊天记录和角色吗？')) {
+    if (confirm('Are you sure you want to clear all chat history and roles?')) {
         chatHistory = [];
         botRoles = []; 
         userName = 'User'; 
@@ -500,7 +500,7 @@ function getCharactersReactionsFromDOM() {
         const thoughtInput = card.querySelector('.char-thought-input');
         const viewInput = card.querySelector('.char-view-input');
         list.push({
-            name: nameDisplay ? nameDisplay.textContent.trim() : '角色',
+            name: nameDisplay ? nameDisplay.textContent.trim() : 'Character',
             internal_thought: thoughtInput ? thoughtInput.value.trim() : '',
             view_of_the_player: viewInput ? viewInput.value.trim() : ''
         });
@@ -523,25 +523,25 @@ function renderCharactersReactions(list) {
         const card = document.createElement('div');
         card.className = 'character-reaction-card';
         
-        const name = char.name || `角色 ${idx + 1}`;
+        const name = char.name || `Character ${idx + 1}`;
         const thought = char.internal_thought || char.internalThought || char.thought || '';
         const view = char.view_of_the_player || char.viewOfThePlayer || char.view || '';
         
         card.innerHTML = `
             <div class="collapsible-header character-header">
-                <div class="char-name-label">角色反应: <span class="char-name-display">${name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span></div>
+                <div class="char-name-label">Character Reaction: <span class="char-name-display">${name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span></div>
                 <div style="display: flex; align-items: center;">
-                    <button type="button" class="delete-char-btn" style="background: none; border: none; color: #d9534f; cursor: pointer; font-size: 1.1em; padding: 2px 6px; font-weight: bold; margin-right: 8px;" title="删除角色反应">✕</button>
+                    <button type="button" class="delete-char-btn" style="background: none; border: none; color: #d9534f; cursor: pointer; font-size: 1.1em; padding: 2px 6px; font-weight: bold; margin-right: 8px;" title="Delete character reaction">✕</button>
                     <span class="toggle-icon">▼</span>
                 </div>
             </div>
             <div class="collapsible-content char-content">
                 <div class="char-subitem">
-                    <label class="sub-label">内心想法:</label>
+                    <label class="sub-label">Internal Thought:</label>
                     <textarea rows="3" class="char-thought-input">${thought}</textarea>
                 </div>
                 <div class="char-subitem">
-                    <label class="sub-label">对玩家看法:</label>
+                    <label class="sub-label">View of the Player:</label>
                     <textarea rows="3" class="char-view-input">${view}</textarea>
                 </div>
             </div>
@@ -597,7 +597,7 @@ async function generateResponseForRole(targetRole) {
     syncChatHistoryFromUI();
 
     toggleInputs(false);
-    errorMessageDiv.textContent = `正在为 ${targetRole} 生成回复...`;
+    errorMessageDiv.textContent = `Generating response for ${targetRole}...`;
     stopMessageButton.disabled = false;
     stopMessageButton.classList.remove('hidden');
 
@@ -624,13 +624,13 @@ async function generateResponseForRole(targetRole) {
         if (activeReactions) {
             let msgInstruction = `Please write a response from role ${targetRole} and output strictly in valid JSON containing MESSAGE and CHARACTERS_REACTIONS keys.`;
             if (targetWordCount) {
-                msgInstruction += ` JSON 中的 MESSAGE 字段的目标字数大约为 ${targetWordCount} 字。`;
+                msgInstruction += ` Target word count for the MESSAGE field: approximately ${targetWordCount} words.`;
             }
             promptText += msgInstruction + "\n\n";
         } else {
             promptText += `Please write a response from role ${targetRole}\n\n`;
             if (targetWordCount) {
-                promptText += `新回复的目标字数：大约 ${targetWordCount} 字。\n\n`;
+                promptText += `Target word count for the new response: approximately ${targetWordCount} words.\n\n`;
             }
         }
 
@@ -641,17 +641,17 @@ async function generateResponseForRole(targetRole) {
 
         const allPossibleSpeakers = new Set();
         allPossibleSpeakers.add(userName);
-        allPossibleSpeakers.add('旁白');
+        allPossibleSpeakers.add('Narrator');
         allPossibleSpeakers.add('System');
         botRoles.forEach(role => allPossibleSpeakers.add(role));
         
         const sortedSpeakers = Array.from(allPossibleSpeakers).sort((a, b) => {
             if (a === 'System') return -1;
             if (b === 'System') return 1;
-            if (a === '旁白') return -1;
-            if (b === '旁白') return 1;
-            if (a === userName && b !== 'System' && b !== '旁白') return -1;
-            if (b === userName && a !== 'System' && a !== '旁白') return 1;
+            if (a === 'Narrator') return -1;
+            if (b === 'Narrator') return 1;
+            if (a === userName && b !== 'System' && b !== 'Narrator') return -1;
+            if (b === userName && a !== 'System' && a !== 'Narrator') return 1;
             return a.localeCompare(b);
         });
 
@@ -773,14 +773,14 @@ async function generateResponseForRole(targetRole) {
             errorMessageDiv.textContent = `Error: ${e.message}`;
             console.error(e);
         } else {
-            errorMessageDiv.textContent = '已取消';
+            errorMessageDiv.textContent = 'Cancelled';
         }
     } finally {
         toggleInputs(true);
         stopMessageButton.disabled = true;
         stopMessageButton.classList.add('hidden');
         abortController = null;
-        setTimeout(() => { if (errorMessageDiv.textContent === '已取消') errorMessageDiv.textContent = ''; }, 3000);
+        setTimeout(() => { if (errorMessageDiv.textContent === 'Cancelled') errorMessageDiv.textContent = ''; }, 3000);
     }
 }
 
@@ -904,7 +904,7 @@ function handleFileLoad(e) {
             saveChatHistory();
             setUserName(); 
         } catch (err) {
-            errorMessageDiv.textContent = '加载文件失败: ' + err.message;
+            errorMessageDiv.textContent = 'Failed to load file: ' + err.message;
             setTimeout(() => errorMessageDiv.textContent = '', 3000);
         }
         loadChatFileInput.value = '';
@@ -968,7 +968,7 @@ systemInstructionInput.addEventListener('input', () => {
 });
 
 resetSystemInstructionButton.addEventListener('click', () => {
-    if (confirm('确定要重置系统指令为默认值吗？')) {
+    if (confirm('Are you sure you want to reset the system instruction to default?')) {
         if (useReactionsCheckbox.checked) {
             systemInstruction = defaultSystemInstructionWithReactions;
             setLocalStorageItem('systemInstruction', defaultSystemInstructionWithReactions);
@@ -1008,7 +1008,7 @@ resetFontSizeButton.addEventListener('click', resetFontSize);
 
 userNameInput.addEventListener('input', setUserName);
 
-// --- 查找与替换 (Find and Replace) ---
+// --- Find and Replace ---
 function setFindReplaceStatus(msg, type = 'info') {
     if (!findReplaceStatus) return;
     findReplaceStatus.textContent = msg;
@@ -1031,7 +1031,7 @@ function getFindRegex(global = true) {
         try {
             return new RegExp(query, flags);
         } catch (e) {
-            setFindReplaceStatus('正则表达式无效: ' + e.message, 'error');
+            setFindReplaceStatus('Invalid regex: ' + e.message, 'error');
             return null;
         }
     } else {
@@ -1040,7 +1040,7 @@ function getFindRegex(global = true) {
         try {
             return new RegExp(pattern, flags);
         } catch (e) {
-            setFindReplaceStatus('搜索模式错误', 'error');
+            setFindReplaceStatus('Invalid search pattern', 'error');
             return null;
         }
     }
@@ -1074,9 +1074,9 @@ function updateFindMatchCount() {
     const text = chatHistoryBox.value;
     const matches = getAllMatches(text, regex);
     if (matches.length === 0) {
-        setFindReplaceStatus('未找到匹配项', 'error');
+        setFindReplaceStatus('No matches found', 'error');
     } else {
-        setFindReplaceStatus(`找到 ${matches.length} 处匹配`, 'info');
+        setFindReplaceStatus(`${matches.length} match(es) found`, 'info');
     }
 }
 
@@ -1101,7 +1101,7 @@ function findNext(silent = false) {
     if (!chatHistoryBox || !findInput) return;
     const query = findInput.value;
     if (!query) {
-        if (!silent) setFindReplaceStatus('请输入要查找的文本', 'error');
+        if (!silent) setFindReplaceStatus('Enter text to find', 'error');
         return;
     }
     const regex = getFindRegex(true);
@@ -1110,7 +1110,7 @@ function findNext(silent = false) {
     const text = chatHistoryBox.value;
     const matches = getAllMatches(text, regex);
     if (matches.length === 0) {
-        setFindReplaceStatus('未找到匹配项', 'error');
+        setFindReplaceStatus('No matches found', 'error');
         return;
     }
 
@@ -1124,14 +1124,14 @@ function findNext(silent = false) {
     chatHistoryBox.focus();
     chatHistoryBox.setSelectionRange(targetMatch.index, targetMatch.index + targetMatch.length);
     scrollToMatch(targetMatch.index);
-    setFindReplaceStatus(`第 ${targetIdx + 1} / ${matches.length} 处匹配`, 'info');
+    setFindReplaceStatus(`Match ${targetIdx + 1} / ${matches.length}`, 'info');
 }
 
 function findPrev() {
     if (!chatHistoryBox || !findInput) return;
     const query = findInput.value;
     if (!query) {
-        setFindReplaceStatus('请输入要查找的文本', 'error');
+        setFindReplaceStatus('Enter text to find', 'error');
         return;
     }
     const regex = getFindRegex(true);
@@ -1140,7 +1140,7 @@ function findPrev() {
     const text = chatHistoryBox.value;
     const matches = getAllMatches(text, regex);
     if (matches.length === 0) {
-        setFindReplaceStatus('未找到匹配项', 'error');
+        setFindReplaceStatus('No matches found', 'error');
         return;
     }
 
@@ -1160,14 +1160,14 @@ function findPrev() {
     chatHistoryBox.focus();
     chatHistoryBox.setSelectionRange(targetMatch.index, targetMatch.index + targetMatch.length);
     scrollToMatch(targetMatch.index);
-    setFindReplaceStatus(`第 ${targetIdx + 1} / ${matches.length} 处匹配`, 'info');
+    setFindReplaceStatus(`Match ${targetIdx + 1} / ${matches.length}`, 'info');
 }
 
 function replaceCurrent() {
     if (!chatHistoryBox || !findInput || !replaceInput) return;
     const query = findInput.value;
     if (!query) {
-        setFindReplaceStatus('请输入要查找的文本', 'error');
+        setFindReplaceStatus('Enter text to find', 'error');
         return;
     }
     const regex = getFindRegex(true);
@@ -1176,7 +1176,7 @@ function replaceCurrent() {
     const text = chatHistoryBox.value;
     const matches = getAllMatches(text, regex);
     if (matches.length === 0) {
-        setFindReplaceStatus('未找到可替换的匹配项', 'error');
+        setFindReplaceStatus('No matches found to replace', 'error');
         return;
     }
 
@@ -1206,7 +1206,7 @@ function replaceCurrent() {
 
         chatHistoryBox.setSelectionRange(selStart + replacement.length, selStart + replacement.length);
         findNext(true);
-        setFindReplaceStatus('已替换 1 处', 'success');
+        setFindReplaceStatus('Replaced 1 match', 'success');
     } else {
         findNext();
     }
@@ -1216,7 +1216,7 @@ function replaceAll() {
     if (!chatHistoryBox || !findInput || !replaceInput) return;
     const query = findInput.value;
     if (!query) {
-        setFindReplaceStatus('请输入要查找的文本', 'error');
+        setFindReplaceStatus('Enter text to find', 'error');
         return;
     }
     const regex = getFindRegex(true);
@@ -1225,7 +1225,7 @@ function replaceAll() {
     const text = chatHistoryBox.value;
     const matches = getAllMatches(text, regex);
     if (matches.length === 0) {
-        setFindReplaceStatus('未找到可替换的匹配项', 'error');
+        setFindReplaceStatus('No matches found to replace', 'error');
         return;
     }
 
@@ -1246,7 +1246,7 @@ function replaceAll() {
     saveChatHistory();
     adjustChatHistoryHeight();
     
-    setFindReplaceStatus(`已替换 ${count} 处`, 'success');
+    setFindReplaceStatus(`Replaced ${count} match(es)`, 'success');
 }
 
 function toggleFindReplaceMenu(forceOpen) {
