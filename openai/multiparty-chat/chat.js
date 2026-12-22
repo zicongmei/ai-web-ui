@@ -642,7 +642,7 @@ async function generateResponseForRole(targetRole) {
         const requestBody = {
             model: selectedModel,
             messages: messages,
-            temperature: 0.7
+            temperature: 1
         };
 
         if (activeReactions) {
