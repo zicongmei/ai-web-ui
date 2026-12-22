@@ -701,7 +701,7 @@ Important: You must return a strictly valid JSON object with the exact fields be
         const requestBody = {
             model: selectedModel,
             messages: messages,
-            temperature: 0.7,
+            temperature: 1,
             response_format: { type: 'json_object' }
         };
 
